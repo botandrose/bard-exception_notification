@@ -13,6 +13,8 @@ module Bard
           /\Arack\.request\.cookie_(hash|string)\z/,
           /\Arack\.session\z/,
           /\Aaction_dispatch\.request\.unsigned_session_cookie\z/,
+          /\Aaction_dispatch\.secret_key_base\z/,
+          /\Aaction_dispatch\.\w+_salt\z/,
         ]
 
         ::ExceptionNotification.configure do |config|
@@ -50,6 +52,10 @@ module Bard
 
       config.after_initialize do
         ::Delayed::Worker.prepend DelayedJobNotification if defined?(::Delayed::Worker)
+      end
+
+      initializer "bard-exception_notification.filtered_data" do
+        ::ExceptionNotifier::EmailNotifier.prepend FilteredData
       end
 
       initializer "bard-exception_notification.live" do

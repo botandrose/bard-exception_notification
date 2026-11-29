@@ -27,6 +27,25 @@ RSpec.describe Bard::ExceptionNotification do
       expect(body).not_to match(/^Session:$/)
     end
 
+    it "keeps secret_key_base and the cookie salts out of the email" do
+      request "/boom"
+
+      body = deliveries.first.body.to_s
+      expect(body).not_to include Rails.application.secret_key_base
+      expect(body).to match(/action_dispatch\.secret_key_base\s*: \[FILTERED\]/)
+      expect(body).to match(/action_dispatch\.signed_cookie_salt\s*: \[FILTERED\]/)
+      expect(body).to match(/action_dispatch\.authenticated_encrypted_cookie_salt\s*: \[FILTERED\]/)
+    end
+
+    it "filters the data section through the app's filter_parameters" do
+      env = Rack::MockRequest.env_for("/boom", "HTTP_HOST" => "dummy.test")
+      ExceptionNotifier.notify_exception(RuntimeError.new("boom"), env:, data: { password: "sekritpassword", note: "visible" })
+
+      body = deliveries.first.body.to_s
+      expect(body).not_to include "sekritpassword"
+      expect(body).to include "visible"
+    end
+
     it "sends nothing outside production" do
       allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("staging"))
 
@@ -82,6 +101,14 @@ RSpec.describe Bard::ExceptionNotification do
 
       expect { job.perform_now }.to raise_error("retry boom")
       expect(deliveries.size).to eq 1
+    end
+
+    it "filters a job's arguments through the app's filter_parameters" do
+      expect { FailingJob.perform_now({ password: "sekritpassword", note: "visible" }) }.to raise_error("job boom")
+
+      body = deliveries.first.body.to_s
+      expect(body).not_to include "sekritpassword"
+      expect(body).to include "visible"
     end
 
     it "sends nothing for a discarded job" do

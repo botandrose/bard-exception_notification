@@ -28,6 +28,15 @@ module Bard
       })
     end
 
+    # exception_notification prints the data section unfiltered, unlike the request and environment sections.
+    module FilteredData
+      def create_email(exception, options = {})
+        data = (options[:env] || {}).fetch("exception_notifier.exception_data", {}).merge(options[:data] || {})
+        filter = ::ActiveSupport::ParameterFilter.new(::Rails.application.config.filter_parameters)
+        super(exception, options.merge(data: filter.filter(data)))
+      end
+    end
+
     module LiveErrorNotification
       def log_error(exception)
         ExceptionNotifier.notify_exception(exception, env: request.env)

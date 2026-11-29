@@ -21,6 +21,7 @@ module Dummy
     config.root = File.expand_path("dummy", __dir__)
     config.eager_load = false
     config.secret_key_base = "x" * 64
+    config.filter_parameters += [:password]
     config.logger = Logger.new(nil)
     config.action_dispatch.show_exceptions = :all
     config.active_job.queue_adapter = :test
