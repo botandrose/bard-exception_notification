@@ -14,8 +14,14 @@ module Bard
         exception_recipients: "micah@botandrose.com",
         sender_address: "errors@bardtracker.com",
         sections: %w[request environment backtrace], # not session, which can hold a login's persistence token
-        smtp_settings: ::Rails.application.credentials.exception_notification_smtp_settings,
+        smtp_settings: smtp_settings,
       }
+    end
+
+    # ExceptionNotifier merges these over the app's own, so every key is set or the app's ssl/tls leak in.
+    def self.smtp_settings
+      settings = ::Rails.application.credentials.exception_notification_smtp_settings
+      ::Mail::SMTP::DEFAULTS.merge(settings) if settings
     end
 
     def self.notify_job_failure(exception, job)

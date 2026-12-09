@@ -14,10 +14,11 @@ A Rails engine gem that gives every BARD-managed Rails app the same exception_no
 
 ## Architecture
 
-- `lib/bard/exception_notification.rb` holds the shared pieces: `email_options` (recipient, sender, `[<app dir name>]` subject prefix, SMTP from `credentials.exception_notification_smtp_settings`, and `sections` that deliberately omit `session`), `notify_job_failure`, and three prepend modules (`LiveErrorNotification`, `DelayedJobNotification`, `UnknownTaskNotification`).
+- `lib/bard/exception_notification.rb` holds the shared pieces: `email_options` (recipient, sender, `[<app dir name>]` subject prefix, SMTP from `credentials.exception_notification_smtp_settings` padded out with `Mail::SMTP::DEFAULTS`, because exception_notification merges it over the app's own SMTP settings and the app's `ssl`/`tls` would otherwise leak in, and `sections` that deliberately omit `session`), `notify_job_failure`, and three prepend modules (`LiveErrorNotification`, `DelayedJobNotification`, `UnknownTaskNotification`).
 - `lib/bard/exception_notification/engine.rb` wires it into the host app:
   - The defaults initializer runs `before: :load_config_initializers`, so a host app's own `ExceptionNotification.configure` can add to (`+=`) or override the defaults. Preserve that ordering.
   - It adds `filter_parameters` for cookie/auth/session env keys, `secret_key_base`, and the cookie salts so they show as `[FILTERED]` in emails, and ignores everything outside `Rails.env.production?`.
+  - It sets `ExceptionNotifier.logger` to `Rails.logger`, since exception_notification's own engine reads `Rails.logger` before Rails has made one, leaving it nil and turning any failed delivery into a `NoMethodError` that replaces the original exception.
   - `FilteredData` is prepended to `ExceptionNotifier::EmailNotifier`, running the data section (which exception_notification never filters) through the app's `filter_parameters`.
   - Job failures come from a `perform.active_job` notification subscriber, which fires only once retries are exhausted and never for discarded jobs. It skips jobs on the delayed_job adapter, because delayed_job retries those itself.
   - When `Delayed::Worker` is loaded, `DelayedJobNotification` is prepended to it in `after_initialize`, and it notifies only once delayed_job gives up on a job (`job.attempts >= max_attempts(job)` after `super` has rescheduled it).

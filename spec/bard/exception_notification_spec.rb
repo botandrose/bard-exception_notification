@@ -59,6 +59,28 @@ RSpec.describe Bard::ExceptionNotification do
 
       expect(deliveries).to be_empty
     end
+
+    it "logs a notification that can't be delivered and still surfaces the request's own exception" do
+      allow_any_instance_of(ExceptionNotifier::EmailNotifier).to receive(:call).and_raise(ArgumentError, "smtp boom")
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      env = request "/boom"
+
+      expect(env["action_dispatch.exception"].message).to eq "boom"
+      expect(Rails.logger).to have_received(:warn).with(a_string_including("smtp boom"))
+    end
+  end
+
+  describe "SMTP settings" do
+    it "replaces the app's own rather than layering over them" do
+      allow(Rails.application.credentials).to receive(:exception_notification_smtp_settings).and_return(address: "smtp.notifier.test", port: 587, enable_starttls_auto: true)
+      allow(ActionMailer::Base).to receive(:smtp_settings).and_return(address: "smtp.app.test", port: 465, ssl: true, tls: true)
+      notifier = ExceptionNotifier::EmailNotifier.new(described_class.email_options)
+
+      mail = notifier.create_email(RuntimeError.new("boom"), env: Rack::MockRequest.env_for("/boom"))
+
+      expect(mail.delivery_method.settings).to include(address: "smtp.notifier.test", port: 587, enable_starttls_auto: true, ssl: nil, tls: nil)
+    end
   end
 
   describe "app initializers" do

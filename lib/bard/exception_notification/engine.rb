@@ -18,6 +18,9 @@ module Bard
         ]
 
         ::ExceptionNotification.configure do |config|
+          # exception_notification's own engine reads Rails.logger at require time, before Rails has made one.
+          config.logger = ::Rails.logger
+
           config.ignored_exceptions += %w[
             ActionController::InvalidAuthenticityToken
             ActionView::MissingTemplate
