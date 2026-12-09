@@ -39,6 +39,24 @@ RSpec.describe Bard::ExceptionNotification::Test do
       expect { described_class.web }.to raise_error("Expected the test page to raise Bard::ExceptionNotification::TestError, but it responded 403")
     end
 
+    it "follows the app's redirects to the test page, like a bare host sent on to www." do
+      allow(described_class).to receive(:host).and_return("bare.test")
+      allow(Rails.application).to receive(:call).and_wrap_original do |original, env|
+        next original.call(env) unless env["HTTP_HOST"] == "bare.test"
+        [301, { "location" => "https://dummy.test/exception_notification/test" }, []]
+      end
+
+      expect { described_class.web }.to output(/\Aweb: sent a Bard::ExceptionNotification::TestError/).to_stdout
+      expect(deliveries.size).to eq 1
+    end
+
+    it "fails when the redirects never reach the test page" do
+      allow(Rails.application).to receive(:call).and_return([301, { "location" => "https://dummy.test/elsewhere" }, []])
+
+      expect { described_class.web }.to raise_error("Expected the test page to raise Bard::ExceptionNotification::TestError, but it responded 301")
+      expect(Rails.application).to have_received(:call).exactly(4).times
+    end
+
     it "fails when the notification can't be delivered" do
       allow_any_instance_of(ExceptionNotifier::EmailNotifier).to receive(:call).and_raise(Errno::ECONNREFUSED)
 

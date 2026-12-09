@@ -28,9 +28,7 @@ module Bard
 
       def web
         surface_delivery_failures!
-        env = ::Rack::MockRequest.env_for("https://#{host}/exception_notification/test", "HTTP_HOST" => host, ENV_KEY => true)
-        status, _headers, body = ::Rails.application.call(env)
-        body.close if body.respond_to?(:close)
+        env, status = call_following_redirects("https://#{host}/exception_notification/test")
 
         raise "Expected the test page to raise #{TestError}, but it responded #{status}" unless env["action_controller.instance"].is_a?(TestsController)
 
@@ -82,6 +80,15 @@ module Bard
 
       def host
         ::Rails.application.default_url_options.fetch(:host, "localhost")
+      end
+
+      # Apps that redirect a bare host to www. would otherwise stop the request short of the test page.
+      def call_following_redirects(url, redirects_left = 3)
+        env = ::Rack::MockRequest.env_for(url, "HTTP_HOST" => URI(url).host, ENV_KEY => true)
+        status, headers, body = ::Rails.application.call(env)
+        body.close if body.respond_to?(:close)
+        return [env, status] unless status.between?(300, 399) && redirects_left > 0
+        call_following_redirects(headers["location"], redirects_left - 1)
       end
     end
   end
