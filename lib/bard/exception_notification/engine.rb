@@ -11,6 +11,7 @@ module Bard
           /\AHTTP_COOKIE\z/,
           /\AHTTP_AUTHORIZATION\z/,
           /\Arack\.request\.cookie_(hash|string)\z/,
+          /\Arack\.request\.form_(pairs|error)\z/, # Rails covers only form_vars
           /\Arack\.session\z/,
           /\Aaction_dispatch\.request\.unsigned_session_cookie\z/,
           /\Aaction_dispatch\.secret_key_base\z/,

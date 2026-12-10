@@ -33,7 +33,7 @@ exception_notification_smtp_settings:
 - Emails go to `micah@botandrose.com` from `errors@bardtracker.com`, with the app's directory name as the subject prefix, e.g. `[myapp] `.
 - Notifications are sent only in production.
 - Common noise is ignored: `ActionController::InvalidAuthenticityToken`, `ActionView::MissingTemplate`, `ActionController::BadRequest`, `ActionDispatch::Http::Parameters::ParseError`, `Mime::Type::InvalidMimeType`, `URI::InvalidComponentError`, `Addressable::URI::InvalidURIError`, and requests that fail with `invalid byte sequence in UTF-8`.
-- Cookies, the `Authorization` header, the session, `secret_key_base`, and the cookie salts are kept out of emails. They are added to `filter_parameters`, and the session section is left out.
+- Cookies, the `Authorization` header, the session, the raw fields of a posted form, `secret_key_base`, and the cookie salts are kept out of emails. They are added to `filter_parameters`, and the session section is left out.
 - The data section, which exception_notification prints unfiltered, is run through the app's `filter_parameters` too, so a job's arguments hide whatever the request log hides.
 
 ## Customizing

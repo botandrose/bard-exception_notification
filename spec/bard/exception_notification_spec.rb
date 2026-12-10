@@ -37,6 +37,22 @@ RSpec.describe Bard::ExceptionNotification do
       expect(body).to match(/action_dispatch\.authenticated_encrypted_cookie_salt\s*: \[FILTERED\]/)
     end
 
+    it "keeps a posted form's raw fields out of the email" do
+      request "/boom", method: "POST", params: { "password" => "sekritpassword", "user[password]" => "sekritnested" }
+
+      body = deliveries.first.body.to_s
+      expect(body).not_to include "sekrit"
+      expect(body).to match(/rack\.request\.form_pairs\s*: \[FILTERED\]/)
+    end
+
+    it "keeps Rack's parse error, which quotes a malformed form's raw value, out of the environment section" do
+      request "/rack_boom", method: "POST", input: "password=sekrit%zz", "CONTENT_TYPE" => "application/x-www-form-urlencoded"
+
+      environment = deliveries.first.body.to_s[/^Environment:.*/m]
+      expect(environment).not_to include "sekrit"
+      expect(environment).to match(/rack\.request\.form_error\s*: \[FILTERED\]/)
+    end
+
     it "filters the data section through the app's filter_parameters" do
       env = Rack::MockRequest.env_for("/boom", "HTTP_HOST" => "dummy.test")
       ExceptionNotifier.notify_exception(RuntimeError.new("boom"), env:, data: { password: "sekritpassword", note: "visible" })

@@ -29,7 +29,8 @@ module Dummy
     default_url_options[:host] = "dummy.test"
 
     routes.append do
-      get "/boom", to: "boom#show"
+      match "/boom", to: "boom#show", via: [:get, :post]
+      mount ->(env) { raise "rack boom" }, at: "/rack_boom"
       get "/login", to: "boom#login"
       get "/bad_utf8", to: "boom#bad_utf8"
     end
